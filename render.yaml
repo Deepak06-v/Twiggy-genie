@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npx tsx apps/api/src/server.ts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: 4000
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: EVAL_TOKEN_SECRET
+        generateValue: true
+      - key: DATASET_MODE
+        value: mock
+      - key: FRONTEND_URL
+        sync: false
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+      - key: CURRENCY
+        value: INR
+      - key: DELIVERY_SPEED_KMPH
+        value: 22
+      - key: DELIVERY_DISTANCE_MULTIPLIER
+        value: 1.35

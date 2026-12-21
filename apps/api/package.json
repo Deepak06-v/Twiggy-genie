@@ -1,0 +1,29 @@
+{
+  "name": "@twiggy/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@twiggy/commerce": "*",
+    "@twiggy/data-adapters": "*",
+    "@twiggy/db": "*",
+    "@twiggy/shared": "*",
+    "cors": "^2.8.5",
+    "dotenv": "^17.0.0",
+    "express": "^5.3.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0"
+  }
+}

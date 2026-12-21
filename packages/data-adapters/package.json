@@ -1,0 +1,14 @@
+{
+  "name": "@twiggy/data-adapters",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@twiggy/shared": "*",
+    "csv-parse": "^5.6.0",
+    "zod": "^4.0.0"
+  }
+}

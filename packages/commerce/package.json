@@ -1,0 +1,15 @@
+{
+  "name": "@twiggy/commerce",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@twiggy/db": "*",
+    "@twiggy/shared": "*",
+    "bcryptjs": "^3.0.3",
+    "zod": "^4.0.0"
+  }
+}

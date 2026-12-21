@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Builds
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Local database data
+data/twiggy-pgdata/
+data/twiggy-pgdata-*/
+*.db
+*.sqlite
+
+# Generated runtime logs / temp eval scratch
+*.log
+npm-debug.log*
+coverage/
+.turbo/
+
+# Official dataset files (keep directory structure, ignore dropped proprietary files if needed)
+data/official/*.json
+data/official/*.csv
+!data/official/.gitkeep
+
+# OS files
+.DS_Store
+Thumbs.db
