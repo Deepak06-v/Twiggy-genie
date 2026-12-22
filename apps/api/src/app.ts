@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import {
@@ -496,8 +497,9 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
   });
 
   // Latest Eval Report Endpoint (read-only transparency for /mcp developer page)
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
   app.get("/api/evals/latest", apiRateLimit, (_req, res) => {
-    const reportPath = path.resolve(process.cwd(), "eval-results/latest-results.json");
+    const reportPath = path.join(repoRoot, "eval-results/latest-results.json");
     if (!fs.existsSync(reportPath)) {
       res.json({ available: false, report: null });
       return;

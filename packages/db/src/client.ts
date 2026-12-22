@@ -23,7 +23,9 @@ export interface TwiggyDatabase extends DbExecutor {
   close(): Promise<void>;
 }
 
-const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "migrations");
+const DB_SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
+const MIGRATIONS_DIR = path.join(DB_SRC_DIR, "migrations");
+const REPO_ROOT = path.resolve(DB_SRC_DIR, "../../..");
 
 export async function createDatabase(databaseUrl?: string): Promise<TwiggyDatabase> {
   const url = (databaseUrl ?? process.env.DATABASE_URL ?? "pglite://./data/twiggy-pgdata").trim();
@@ -78,7 +80,7 @@ export async function createDatabase(databaseUrl?: string): Promise<TwiggyDataba
     dataDir = undefined;
   } else if (url.startsWith("pglite://")) {
     const rawPath = url.slice("pglite://".length);
-    dataDir = path.isAbsolute(rawPath) ? rawPath : path.resolve(process.cwd(), rawPath);
+    dataDir = path.isAbsolute(rawPath) ? rawPath : path.resolve(REPO_ROOT, rawPath);
     fs.mkdirSync(dataDir, { recursive: true });
   } else {
     throw new Error(`Unsupported DATABASE_URL scheme: ${maskUrl(url)}. Use postgresql://... or pglite://...`);

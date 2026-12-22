@@ -27,11 +27,6 @@ npm-debug.log*
 coverage/
 .turbo/
 
-# Official dataset files (keep directory structure, ignore dropped proprietary files if needed)
-data/official/*.json
-data/official/*.csv
-!data/official/.gitkeep
-
 # OS files
 .DS_Store
 Thumbs.db

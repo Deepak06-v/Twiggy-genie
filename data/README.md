@@ -1,6 +1,10 @@
 # Data Directory
 
-- `mock/`: Deterministic **SYNTHETIC DEVELOPMENT DATA** (120 restaurants, 3,000 dishes, 40 `MOCK_DEVELOPMENT_INTENTS`).
-  - Clearly labeled as synthetic; **never** presented as official competition data.
-- `official/`: Drop the official competition JSON/CSV files here when received from the organizers.
-  - See [`../docs/DATASET_IMPORT.md`](../docs/DATASET_IMPORT.md) for the exact step-by-step migration workflow.
+- `official/`: Official competition dataset (`twiggy_genie_v1`) — untouched source files copied from the organizer package.
+  - `restaurants/restaurants.json` & `restaurants.csv` (120 restaurants: `R001`–`R120` across Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai)
+  - `dishes/dishes.json` & `dishes.csv` (3,000 dishes: `D0001`–`D3000`, 25 per restaurant)
+  - `intents/intents.json` (40 official sample user requests with expected outcomes)
+  - `manifest.json` (SHA-256 checksums, counts, schema notes, validation status)
+  - `README.md` (original organizer README)
+
+See [`../docs/DATASET_IMPORT.md`](../docs/DATASET_IMPORT.md) for validation, import, and update instructions.

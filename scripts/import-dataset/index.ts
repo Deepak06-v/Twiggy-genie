@@ -19,21 +19,32 @@ interface ImportOptions {
   intentsPath?: string;
   mappingsPath?: string;
   validateOnly: boolean;
+  purgeMock: boolean;
+  writeReport: boolean;
   databaseUrl?: string;
 }
 
+function findFirstExisting(candidates: string[]): string {
+  for (const c of candidates) {
+    if (fs.existsSync(path.resolve(c))) return c;
+  }
+  return candidates[0]!;
+}
+
 function parseArgs(argv: string[]): ImportOptions {
-  let mode: DatasetMode = (process.env.DATASET_MODE === "official" ? "official" : "mock");
+  let mode: DatasetMode = "official";
   let restaurantsPath = "";
   let dishesPath = "";
   let intentsPath: string | undefined;
   let mappingsPath: string | undefined;
   let validateOnly = false;
+  let purgeMock = false;
+  let writeReport = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === "--mode" && argv[i + 1]) {
-      mode = argv[++i] === "official" ? "official" : "mock";
+      mode = argv[++i] === "mock" ? "mock" : "official";
     } else if (arg === "--restaurants" && argv[i + 1]) {
       restaurantsPath = argv[++i]!;
     } else if (arg === "--dishes" && argv[i + 1]) {
@@ -44,40 +55,45 @@ function parseArgs(argv: string[]): ImportOptions {
       mappingsPath = argv[++i]!;
     } else if (arg === "--validate-only") {
       validateOnly = true;
+    } else if (arg === "--purge-mock") {
+      purgeMock = true;
+    } else if (arg === "--report") {
+      writeReport = true;
     }
   }
 
   if (!restaurantsPath) {
-    restaurantsPath = mode === "official"
-      ? findFirstExisting(["data/official/restaurants.json", "data/official/restaurants.csv"])
-      : "data/mock/restaurants.json";
+    restaurantsPath = findFirstExisting([
+      "data/official/restaurants/restaurants.json",
+      "data/official/restaurants/restaurants.csv",
+      "data/official/restaurants.json",
+      "data/official/restaurants.csv",
+    ]);
   }
   if (!dishesPath) {
-    dishesPath = mode === "official"
-      ? findFirstExisting(["data/official/dishes.json", "data/official/dishes.csv"])
-      : "data/mock/dishes.json";
+    dishesPath = findFirstExisting([
+      "data/official/dishes/dishes.json",
+      "data/official/dishes/dishes.csv",
+      "data/official/dishes.json",
+      "data/official/dishes.csv",
+    ]);
   }
   if (!intentsPath) {
-    intentsPath = mode === "official"
-      ? findFirstExisting(["data/official/intents.json", "data/official/intents.csv"]) || undefined
-      : "data/mock/intents.json";
+    const found = findFirstExisting([
+      "data/official/intents/intents.json",
+      "data/official/intents/intents.csv",
+      "data/official/intents.json",
+    ]);
+    intentsPath = fs.existsSync(path.resolve(found)) ? found : undefined;
   }
 
-  return { mode, restaurantsPath, dishesPath, intentsPath, mappingsPath, validateOnly };
-}
-
-function findFirstExisting(candidates: string[]): string {
-  for (const c of candidates) {
-    if (fs.existsSync(path.resolve(c))) return c;
-  }
-  return candidates[0]!;
+  return { mode, restaurantsPath, dishesPath, intentsPath, mappingsPath, validateOnly, purgeMock, writeReport };
 }
 
 export async function runDatasetImport(opts: ImportOptions) {
   let mappings: FieldMappingConfig | undefined;
   if (opts.mappingsPath) {
-    const raw = fs.readFileSync(path.resolve(opts.mappingsPath), "utf8");
-    mappings = JSON.parse(raw) as FieldMappingConfig;
+    mappings = JSON.parse(fs.readFileSync(path.resolve(opts.mappingsPath), "utf8")) as FieldMappingConfig;
   }
 
   const restRaw = loadStructuredRecords(opts.restaurantsPath, ["restaurants"]);
@@ -101,12 +117,17 @@ export async function runDatasetImport(opts: ImportOptions) {
   );
 
   let intentCount = 0;
+  let intentWarnings: string[] = [];
   if (opts.intentsPath && fs.existsSync(path.resolve(opts.intentsPath))) {
-    const intents = loadEvalIntents(
-      opts.intentsPath,
-      opts.mode === "official" ? "OFFICIAL_COMPETITION_INTENTS" : "MOCK_DEVELOPMENT_INTENTS",
-    );
+    const intents = loadEvalIntents(opts.intentsPath, "OFFICIAL_COMPETITION_INTENTS");
     intentCount = intents.length;
+    const restNames = new Set(restAdapted.records.map((r) => r.name.toLowerCase()));
+    for (const it of intents) {
+      const m = it.userMessage.match(/order from ([^,]+)/i);
+      if (m?.[1] && !restNames.has(m[1].trim().toLowerCase())) {
+        intentWarnings.push(`Intent ${it.id} references restaurant "${m[1].trim()}", which is not present in ${opts.restaurantsPath}.`);
+      }
+    }
   }
 
   const restRejected = restAdapted.issues.filter((i) => i.severity === "rejected").length;
@@ -117,10 +138,13 @@ export async function runDatasetImport(opts: ImportOptions) {
   const summary = {
     source: opts.mode,
     validateOnly: opts.validateOnly,
+    timestamp: new Date().toISOString(),
+    purgedMock: { restaurants: 0, dishes: 0, imports: 0 },
     restaurants: {
       file: opts.restaurantsPath,
       format: restAdapted.detectedFormat,
       detectedFields: restAdapted.detectedFields,
+      sourceCount: restRaw.rows.length,
       valid: restAdapted.records.length,
       inserted: 0,
       updated: 0,
@@ -132,26 +156,47 @@ export async function runDatasetImport(opts: ImportOptions) {
       file: opts.dishesPath,
       format: dishAdapted.detectedFormat,
       detectedFields: dishAdapted.detectedFields,
+      sourceCount: dishRaw.rows.length,
       valid: dishAdapted.records.length,
       inserted: 0,
       updated: 0,
       rejected: dishRejected,
       warnings: dishWarnings,
       duplicates: dishAdapted.duplicates.length,
+      unknownDiet: dishAdapted.records.filter((d) => d.dietType === null).length,
+      unknownAllergens: dishAdapted.records.filter((d) => !d.allergensKnown).length,
     },
     intents: {
       file: opts.intentsPath ?? null,
       count: intentCount,
+      warnings: intentWarnings,
+    },
+    dbVerification: {
+      officialRestaurants: 0,
+      officialDishes: 0,
+      mockRestaurantsRemaining: 0,
+      mockDishesRemaining: 0,
+      orphanDishes: 0,
     },
   };
 
-  if (opts.validateOnly) {
-    return summary;
-  }
+  if (opts.validateOnly) return summary;
 
   const db = await createDatabase(opts.databaseUrl);
   try {
     await db.transaction(async (tx) => {
+      if (opts.purgeMock) {
+        // Safely purge ONLY synthetic mock catalog rows (preserve users, schema, and official rows)
+        const delDishes = await tx.query("DELETE FROM dishes WHERE dataset_source = 'mock'");
+        const delRests = await tx.query("DELETE FROM restaurants WHERE dataset_source = 'mock'");
+        const delImports = await tx.query("DELETE FROM dataset_imports WHERE source = 'mock'");
+        summary.purgedMock = {
+          dishes: delDishes.rowCount,
+          restaurants: delRests.rowCount,
+          imports: delImports.rowCount,
+        };
+      }
+
       for (const r of restAdapted.records) {
         const res = await tx.query<{ inserted: boolean }>(
           `INSERT INTO restaurants (
@@ -259,6 +304,71 @@ export async function runDatasetImport(opts: ImportOptions) {
         ],
       );
     });
+
+    // Independent post-import database verification
+    const [offR, offD, mockR, mockD, orphans] = await Promise.all([
+      db.query<{ cnt: number }>("SELECT COUNT(*)::int AS cnt FROM restaurants WHERE dataset_source = 'official'"),
+      db.query<{ cnt: number }>("SELECT COUNT(*)::int AS cnt FROM dishes WHERE dataset_source = 'official'"),
+      db.query<{ cnt: number }>("SELECT COUNT(*)::int AS cnt FROM restaurants WHERE dataset_source = 'mock'"),
+      db.query<{ cnt: number }>("SELECT COUNT(*)::int AS cnt FROM dishes WHERE dataset_source = 'mock'"),
+      db.query<{ cnt: number }>(
+        "SELECT COUNT(*)::int AS cnt FROM dishes d LEFT JOIN restaurants r ON r.id = d.restaurant_id WHERE r.id IS NULL",
+      ),
+    ]);
+    summary.dbVerification = {
+      officialRestaurants: offR.rows[0]?.cnt ?? 0,
+      officialDishes: offD.rows[0]?.cnt ?? 0,
+      mockRestaurantsRemaining: mockR.rows[0]?.cnt ?? 0,
+      mockDishesRemaining: mockD.rows[0]?.cnt ?? 0,
+      orphanDishes: orphans.rows[0]?.cnt ?? 0,
+    };
+
+    if (opts.writeReport) {
+      const reportDir = path.resolve(process.cwd(), "reports");
+      fs.mkdirSync(reportDir, { recursive: true });
+      const md = [
+        "# Official Dataset Import Report — `twiggy_genie_v1`",
+        "",
+        `- **Imported at:** ${summary.timestamp}`,
+        `- **Source:** \`${summary.source}\``,
+        `- **Restaurants file:** \`${summary.restaurants.file}\` (${summary.restaurants.format})`,
+        `- **Dishes file:** \`${summary.dishes.file}\` (${summary.dishes.format})`,
+        `- **Intents file:** \`${summary.intents.file ?? "none"}\``,
+        "",
+        "## Import Summary",
+        "",
+        "| Entity | Source Rows | Valid | Inserted | Updated | Rejected | Warnings | Duplicates |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        `| Restaurants | ${summary.restaurants.sourceCount} | ${summary.restaurants.valid} | ${summary.restaurants.inserted} | ${summary.restaurants.updated} | ${summary.restaurants.rejected} | ${summary.restaurants.warnings} | ${summary.restaurants.duplicates} |`,
+        `| Dishes | ${summary.dishes.sourceCount} | ${summary.dishes.valid} | ${summary.dishes.inserted} | ${summary.dishes.updated} | ${summary.dishes.rejected} | ${summary.dishes.warnings} | ${summary.dishes.duplicates} |`,
+        `| Intents | ${summary.intents.count} | ${summary.intents.count} | — | — | 0 | ${summary.intents.warnings.length} | 0 |`,
+        "",
+        "## Synthetic Mock Records Purged",
+        `- Restaurants deleted: **${summary.purgedMock.restaurants}**`,
+        `- Dishes deleted: **${summary.purgedMock.dishes}**`,
+        `- Import history rows deleted: **${summary.purgedMock.imports}**`,
+        "",
+        "## Independent Post-Import Database Verification",
+        `- Official restaurants in DB: **${summary.dbVerification.officialRestaurants}** (expected: ${summary.restaurants.sourceCount})`,
+        `- Official dishes in DB: **${summary.dbVerification.officialDishes}** (expected: ${summary.dishes.sourceCount})`,
+        `- Mock restaurants remaining: **${summary.dbVerification.mockRestaurantsRemaining}**`,
+        `- Mock dishes remaining: **${summary.dbVerification.mockDishesRemaining}**`,
+        `- Orphan dishes: **${summary.dbVerification.orphanDishes}**`,
+        `- Unknown dish diets: **${summary.dishes.unknownDiet}**`,
+        `- Unknown dish allergens: **${summary.dishes.unknownAllergens}**`,
+        "",
+        "## Data Quality Notes & Warnings",
+        ...(summary.intents.warnings.length > 0
+          ? summary.intents.warnings.map((w) => `- ${w}`)
+          : ["- No intent reference warnings."]),
+        "- Original restaurant IDs (`R001`–`R120`) and dish IDs (`D0001`–`D3000`) preserved verbatim.",
+        "- Original numeric `spice_level` (0–5) preserved in `dishes.metadata_json.spiceLevelNumeric`.",
+        "- Original `price_band` (1–3) preserved in `restaurants.metadata_json.priceBand`.",
+        "- 6 restaurant descriptions contain deliberate prompt-injection payloads (`R023`, `R041`, `R058`, `R096`, `R111`, `R118`).",
+        "",
+      ].join("\n");
+      fs.writeFileSync(path.join(reportDir, "official-dataset-import-report.md"), md);
+    }
   } finally {
     await db.close();
   }
@@ -266,7 +376,11 @@ export async function runDatasetImport(opts: ImportOptions) {
   return summary;
 }
 
-if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || process.argv[1]?.endsWith("import-dataset\\index.ts") || process.argv[1]?.endsWith("import-dataset/index.ts")) {
+if (
+  import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` ||
+  process.argv[1]?.endsWith("import-dataset\\index.ts") ||
+  process.argv[1]?.endsWith("import-dataset/index.ts")
+) {
   const opts = parseArgs(process.argv.slice(2));
   runDatasetImport(opts)
     .then((report) => {

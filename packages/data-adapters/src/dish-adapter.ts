@@ -22,7 +22,7 @@ const NAME_KEYS = ["name", "dish_name", "dishName", "item_name", "title"] as con
 const DESC_KEYS = ["description", "dish_description", "desc", "details", "summary"] as const;
 const CUISINE_KEYS = ["cuisine", "category", "dish_category"] as const;
 const PRICE_KEYS = ["price_inr", "priceInr", "price", "cost", "amount_inr", "mrp", "price_paise"] as const;
-const DIET_KEYS = ["diet_type", "dietType", "food_type", "dietary_classification", "diet", "type", "veg_nonveg"] as const;
+const DIET_KEYS = ["veg_type", "vegType", "diet_type", "dietType", "food_type", "dietary_classification", "diet", "type", "veg_nonveg"] as const;
 const IS_VEG_KEYS = ["is_veg", "isVeg", "veg", "vegetarian"] as const;
 const JAIN_KEYS = ["is_jain_friendly", "isJainFriendly", "jain_friendly", "jainFriendly", "jain", "pure_jain"] as const;
 const JAIN_VERIFIED_KEYS = ["jain_verified", "jainVerified"] as const;
@@ -163,7 +163,9 @@ export function adaptDishes(
       });
     }
 
-    const spiceLevel = normalizeSpiceLevel(pickField(row, SPICE_KEYS, mappings?.spiceLevel)) ?? "medium";
+    const rawSpiceVal = pickField(row, SPICE_KEYS, mappings?.spiceLevel);
+    const numericSpice = parseNumber(rawSpiceVal);
+    const spiceLevel = normalizeSpiceLevel(numericSpice ?? rawSpiceVal) ?? "medium";
     const prepRaw = parseNumber(pickField(row, PREP_KEYS, mappings?.prepTime ?? mappings?.prepMinutes));
     const prepMinutes = prepRaw && prepRaw > 0 ? Math.round(prepRaw) : 20;
     const isAvailable = normalizeBoolean(pickField(row, AVAIL_KEYS, mappings?.isAvailable)) ?? true;
@@ -196,7 +198,10 @@ export function adaptDishes(
       prepMinutes,
       isAvailable,
       rating,
-      metadata: { ...rawMeta },
+      metadata: {
+        ...rawMeta,
+        ...(numericSpice !== null ? { spiceLevelNumeric: Math.round(numericSpice) } : {}),
+      },
       datasetSource,
     });
   });

@@ -18,7 +18,7 @@ services:
       - key: EVAL_TOKEN_SECRET
         generateValue: true
       - key: DATASET_MODE
-        value: mock
+        value: official
       - key: FRONTEND_URL
         sync: false
       - key: LLM_PROVIDER

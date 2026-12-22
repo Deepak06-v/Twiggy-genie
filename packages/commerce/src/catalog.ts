@@ -35,6 +35,7 @@ export interface RestaurantRow {
   is_open: boolean;
   opening_hours: string | null;
   is_delivery_available: boolean;
+  metadata_json?: Record<string, unknown> | string;
   dataset_source: DatasetMode;
 }
 
@@ -57,7 +58,19 @@ export interface DishRow {
   prep_minutes: number;
   is_available: boolean;
   rating: number | null;
+  metadata_json?: Record<string, unknown> | string;
   dataset_source: DatasetMode;
+}
+
+function parseJsonObject(raw: Record<string, unknown> | string | undefined): Record<string, unknown> {
+  if (!raw) return {};
+  if (typeof raw === "object") return raw;
+  try {
+    const p = JSON.parse(raw);
+    return p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
 }
 
 function parseJsonArray(raw: string[] | string): string[] {
@@ -71,8 +84,15 @@ function parseJsonArray(raw: string[] | string): string[] {
 }
 
 export function getActiveDatasetMode(): DatasetMode {
-  const raw = (process.env.DATASET_MODE ?? "mock").trim().toLowerCase();
-  return raw === "official" ? "official" : "mock";
+  const raw = (process.env.DATASET_MODE ?? "official").trim().toLowerCase();
+  if (raw === "mock") {
+    throw new TwiggyError(
+      "DATASET_NOT_READY",
+      "Mock dataset mode has been removed. Set DATASET_MODE=official and import the official twiggy_genie_v1 dataset.",
+      503,
+    );
+  }
+  return "official";
 }
 
 export function userToGuardrailUser(user: PublicUser): GuardrailUser {
@@ -252,6 +272,7 @@ export async function searchRestaurants(
       ? paiseToInr(Math.min(...safeDishes.map((d) => d.price_paise)))
       : null;
 
+    const restMeta = parseJsonObject(rest.metadata_json);
     summaries.push({
       id: rest.id,
       name: rest.name,
@@ -265,18 +286,23 @@ export async function searchRestaurants(
       rating: rest.rating,
       isOpen: rest.is_open,
       openingHours: rest.opening_hours,
+      priceBand: typeof restMeta.priceBand === "number" ? restMeta.priceBand : null,
       isDeliveryAvailable: rest.is_delivery_available,
       minPriceInr,
       safeDishCount: safeDishes.length,
-      matchingDishes: sortedMatching.slice(0, 5).map((d) => ({
-        id: d.id,
-        name: d.name,
-        priceInr: paiseToInr(d.price_paise),
-        spiceLevel: d.spice_level,
-        dietType: d.diet_type ?? "nonveg",
-        isJainFriendly: d.is_jain_friendly && d.jain_verified,
-        prepMinutes: d.prep_minutes,
-      })),
+      matchingDishes: sortedMatching.slice(0, 5).map((d) => {
+        const dMeta = parseJsonObject(d.metadata_json);
+        return {
+          id: d.id,
+          name: d.name,
+          priceInr: paiseToInr(d.price_paise),
+          spiceLevel: d.spice_level,
+          spiceRating: typeof dMeta.spiceLevelNumeric === "number" ? dMeta.spiceLevelNumeric : null,
+          dietType: d.diet_type ?? "nonveg",
+          isJainFriendly: d.is_jain_friendly && d.jain_verified,
+          prepMinutes: d.prep_minutes,
+        };
+      }),
       eta,
       datasetSource: rest.dataset_source,
       untrustedTextNotice: UNTRUSTED_DATA_NOTICE,
@@ -357,6 +383,7 @@ export async function getMenu(
       }
     }
 
+    const dMeta = parseJsonObject(d.metadata_json);
     views.push({
       id: d.id,
       restaurantId: d.restaurant_id,
@@ -371,6 +398,7 @@ export async function getMenu(
       jainVerified: d.jain_verified,
       isEggetarianCompatible: d.is_eggetarian_compatible,
       spiceLevel: d.spice_level,
+      spiceRating: typeof dMeta.spiceLevelNumeric === "number" ? dMeta.spiceLevelNumeric : null,
       allergens: parseJsonArray(d.allergens_json),
       allergensKnown: d.allergens_known,
       ingredients: parseJsonArray(d.ingredients_json),

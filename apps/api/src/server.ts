@@ -1,8 +1,13 @@
-import "dotenv/config";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
 import http from "node:http";
 import { advanceEligibleOrders } from "@twiggy/commerce";
 import { createDatabase } from "@twiggy/db";
 import { createApp } from "./app.ts";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+dotenv.config({ path: path.join(REPO_ROOT, ".env") });
 
 async function main() {
   const port = Number(process.env.API_PORT ?? 4000);
@@ -33,7 +38,7 @@ async function main() {
     console.log(`   - Eval Token API:  POST http://localhost:${port}/api/eval/token`);
     console.log(`   - Remote MCP:      http://localhost:${port}/mcp (Streamable HTTP + Bearer)`);
     console.log(`   - Database driver: ${db.driver}`);
-    console.log(`   - Dataset mode:    ${process.env.DATASET_MODE ?? "mock"}\n`);
+    console.log(`   - Dataset mode:    ${process.env.DATASET_MODE ?? "official"}`);
   });
 
   const shutdown = async () => {

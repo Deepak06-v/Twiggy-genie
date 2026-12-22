@@ -7,8 +7,8 @@ import { AppShell } from "@/components/AppShell";
 import { useAuth, type UserProfile } from "@/components/AuthProvider";
 import { apiFetch, ApiClientError } from "@/lib/api";
 
-const CITIES = ["Bengaluru", "Mysuru", "Hubballi", "Hyderabad", "Chennai", "Mumbai"];
-const ALLERGEN_OPTIONS = ["peanuts", "tree_nuts", "dairy", "gluten", "eggs", "soy", "shellfish", "fish", "sesame"];
+const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"];
+const ALLERGEN_OPTIONS = ["peanuts", "tree_nuts", "dairy", "gluten", "eggs", "soy", "shellfish"];
 
 export default function AuthPage() {
   const router = useRouter();
@@ -21,7 +21,7 @@ export default function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [city, setCity] = useState("Bengaluru");
-  const [address, setAddress] = useState("Indiranagar 100 Feet Road");
+  const [address, setAddress] = useState("MG Road, Central");
   const [diet, setDiet] = useState<"veg" | "jain" | "eggetarian" | "nonveg">("veg");
   const [allergens, setAllergens] = useState<string[]>(["peanuts"]);
   const [defaultBudgetInr, setDefaultBudgetInr] = useState(500);
@@ -69,41 +69,45 @@ export default function AuthPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-xl px-4 py-12">
-        <div className="rounded-2xl bg-white border border-[#e7e5e4] shadow-sm p-6 sm:p-8">
-          <div className="flex items-center gap-2 mb-6">
-            <div className="w-9 h-9 rounded-xl bg-[#fff7ed] text-[#ea580c] flex items-center justify-center">
+      <div className="mx-auto max-w-lg px-4 py-10 sm:py-14">
+        <div className="rounded-2xl bg-white border border-[#e4e2dd] shadow-sm p-6 sm:p-8">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-xl bg-[#fff7ed] text-[#e85d04] flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-[#1c1917]">
-                {mode === "signup" ? "Create your Twiggy Genie profile" : "Welcome back"}
+              <h1 className="text-xl font-extrabold text-[#18181b]">
+                {mode === "signup" ? "Create your profile" : "Welcome back"}
               </h1>
-              <p className="text-xs text-[#78716c]">
-                Your dietary & allergen preferences are enforced server-side on every tool call.
+              <p className="text-xs text-[#71717a]">
+                Dietary & allergen rules are enforced server-side on every order.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#f3efe9] mb-6">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#f4f1ec] mb-6" role="tablist">
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === "signup"}
               onClick={() => { setMode("signup"); setError(null); }}
-              className={`py-2 rounded-lg text-sm font-semibold transition-colors ${mode === "signup" ? "bg-white text-[#1c1917] shadow-xs" : "text-[#57534e]"}`}
+              className={`py-2 rounded-lg text-sm font-semibold transition-colors ${mode === "signup" ? "bg-white text-[#18181b] shadow-xs" : "text-[#52525b]"}`}
             >
               Sign up
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === "login"}
               onClick={() => { setMode("login"); setError(null); }}
-              className={`py-2 rounded-lg text-sm font-semibold transition-colors ${mode === "login" ? "bg-white text-[#1c1917] shadow-xs" : "text-[#57534e]"}`}
+              className={`py-2 rounded-lg text-sm font-semibold transition-colors ${mode === "login" ? "bg-white text-[#18181b] shadow-xs" : "text-[#52525b]"}`}
             >
               Log in
             </button>
           </div>
 
           {error && (
-            <div className="mb-4 rounded-xl bg-[#fef2f2] border border-[#fecaca] px-4 py-2.5 text-sm text-[#b91c1c]">
+            <div role="alert" className="mb-4 rounded-xl bg-[#fef2f2] border border-[#fecaca] px-4 py-2.5 text-sm text-[#b91c1c]">
               {error}
             </div>
           )}
@@ -111,94 +115,98 @@ export default function AuthPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "signup" && (
               <div>
-                <label className="block text-xs font-semibold text-[#44403c] mb-1">Full name</label>
+                <label htmlFor="auth-name" className="block text-xs font-semibold text-[#3f3f46] mb-1">Full name</label>
                 <input
+                  id="auth-name"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Aarav Sharma"
-                  className="w-full rounded-lg border border-[#d6d3d1] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ea580c]/30 focus:border-[#ea580c]"
+                  className="w-full rounded-xl border border-[#d4d0c8] px-3.5 py-2.5 text-sm focus:border-[#e85d04] focus:outline-none"
                 />
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-[#44403c] mb-1">Email</label>
+              <label htmlFor="auth-email" className="block text-xs font-semibold text-[#3f3f46] mb-1">Email</label>
               <input
+                id="auth-email"
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-lg border border-[#d6d3d1] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ea580c]/30 focus:border-[#ea580c]"
+                className="w-full rounded-xl border border-[#d4d0c8] px-3.5 py-2.5 text-sm focus:border-[#e85d04] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#44403c] mb-1">
-                Password {mode === "signup" && <span className="text-[#78716c] font-normal">(min 8 characters)</span>}
+              <label htmlFor="auth-password" className="block text-xs font-semibold text-[#3f3f46] mb-1">
+                Password {mode === "signup" && <span className="text-[#71717a] font-normal">(min 8 chars)</span>}
               </label>
               <input
+                id="auth-password"
                 type="password"
                 required
                 minLength={mode === "signup" ? 8 : 1}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-lg border border-[#d6d3d1] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ea580c]/30 focus:border-[#ea580c]"
+                className="w-full rounded-xl border border-[#d4d0c8] px-3.5 py-2.5 text-sm focus:border-[#e85d04] focus:outline-none"
               />
             </div>
 
             {mode === "signup" && (
               <>
-                <div className="grid sm:grid-cols-2 gap-4">
+                <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#44403c] mb-1">City</label>
+                    <label htmlFor="auth-city" className="block text-xs font-semibold text-[#3f3f46] mb-1">City</label>
                     <select
+                      id="auth-city"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className="w-full rounded-lg border border-[#d6d3d1] px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#ea580c]/30"
+                      className="w-full rounded-xl border border-[#d4d0c8] px-3 py-2.5 text-sm bg-white"
                     >
-                      {CITIES.map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
+                      {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#44403c] mb-1">Default budget (₹)</label>
+                    <label htmlFor="auth-budget" className="block text-xs font-semibold text-[#3f3f46] mb-1">Default budget (₹)</label>
                     <input
+                      id="auth-budget"
                       type="number"
                       min={50}
                       max={50000}
                       value={defaultBudgetInr}
                       onChange={(e) => setDefaultBudgetInr(Number(e.target.value))}
-                      className="w-full rounded-lg border border-[#d6d3d1] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ea580c]/30"
+                      className="w-full rounded-xl border border-[#d4d0c8] px-3.5 py-2.5 text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#44403c] mb-1">Delivery address</label>
+                  <label htmlFor="auth-address" className="block text-xs font-semibold text-[#3f3f46] mb-1">Delivery address</label>
                   <input
+                    id="auth-address"
                     required
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="w-full rounded-lg border border-[#d6d3d1] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ea580c]/30"
+                    className="w-full rounded-xl border border-[#d4d0c8] px-3.5 py-2.5 text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#44403c] mb-1.5">Dietary preference</label>
+                  <span className="block text-xs font-semibold text-[#3f3f46] mb-1.5">Dietary preference</span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(["veg", "jain", "eggetarian", "nonveg"] as const).map((d) => (
                       <button
                         type="button"
                         key={d}
                         onClick={() => setDiet(d)}
-                        className={`py-2 px-3 rounded-lg text-xs font-bold uppercase border transition-colors ${
+                        className={`py-2 px-2 rounded-xl text-xs font-bold uppercase border transition-colors ${
                           diet === d
                             ? "bg-[#f0fdf4] border-[#15803d] text-[#15803d]"
-                            : "bg-white border-[#d6d3d1] text-[#57534e] hover:bg-[#f3efe9]"
+                            : "bg-white border-[#d4d0c8] text-[#52525b] hover:bg-[#f4f1ec]"
                         }`}
                       >
                         {d}
@@ -208,10 +216,10 @@ export default function AuthPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#44403c] mb-1.5 flex items-center gap-1.5">
+                  <span className="block text-xs font-semibold text-[#3f3f46] mb-1.5 flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#15803d]" />
-                    Allergens to strictly block
-                  </label>
+                    Allergens to block
+                  </span>
                   <div className="flex flex-wrap gap-1.5">
                     {ALLERGEN_OPTIONS.map((a) => {
                       const active = allergens.includes(a);
@@ -220,10 +228,10 @@ export default function AuthPage() {
                           type="button"
                           key={a}
                           onClick={() => toggleAllergen(a)}
-                          className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                          className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                             active
                               ? "bg-[#fef2f2] border-[#dc2626] text-[#b91c1c]"
-                              : "bg-white border-[#d6d3d1] text-[#57534e] hover:bg-[#f3efe9]"
+                              : "bg-white border-[#d4d0c8] text-[#52525b] hover:bg-[#f4f1ec]"
                           }`}
                         >
                           {active ? `✕ ${a.replace("_", " ")}` : a.replace("_", " ")}
@@ -238,10 +246,10 @@ export default function AuthPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-[#ea580c] hover:bg-[#c2410c] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-3 rounded-xl bg-[#e85d04] hover:bg-[#c2410c] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {mode === "signup" ? "Create account & open Genie" : "Log in to Genie"}
+              {mode === "signup" ? "Create account & open Genie" : "Sign in to Genie"}
             </button>
           </form>
         </div>

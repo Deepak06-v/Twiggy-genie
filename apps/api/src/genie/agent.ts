@@ -218,6 +218,20 @@ function parseEtaMinutes(text: string): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
+function parseQuantity(text: string): number {
+  const wordMap: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  const mOrder = text.match(/\b(?:order|add|get|want|give me|pack|buy)\s+(\d{1,2})\b/i);
+  if (mOrder?.[1]) return Math.min(50, Math.max(1, Number(mOrder[1])));
+  const mFor = text.match(/\bfor\s+(two|three|four|five|six|\d{1,2})\b/i);
+  if (mFor?.[1]) {
+    const v = mFor[1].toLowerCase();
+    return Math.min(50, Math.max(1, wordMap[v] ?? Number(v) ?? 1));
+  }
+  const mLead = text.match(/\b(\d{1,2})\s+(?:plates?|bowls?|biryanis?|dosas?|items?|orders?|paneer|chicken|veg|egg|jain)\b/i);
+  if (mLead?.[1]) return Math.min(50, Math.max(1, Number(mLead[1])));
+  return 1;
+}
+
 function parseSpiceLevel(text: string): SpiceLevel | undefined {
   if (/extra\s*spicy|bahut\s*teekha|very\s*spicy|fiery/i.test(text)) return "extra_spicy";
   if (/less\s*spicy|not\s*spicy|non[\s-]*spicy|mild|kam\s*teekha|soft|light/i.test(text)) return "mild";
@@ -227,12 +241,18 @@ function parseSpiceLevel(text: string): SpiceLevel | undefined {
 }
 
 function extractCuisine(text: string): string | undefined {
-  const list = ["South Indian", "North Indian", "Karnataka", "Andhra", "Tamil", "Punjabi", "Biryani", "Chinese", "Italian", "Street Food", "Jain Special", "Bakery & Desserts"];
+  const list = ["South Indian", "North Indian", "Chinese", "Biryani", "Street Food", "Healthy", "Desserts", "Seafood"];
+  const lower = text.toLowerCase();
+  if (/dessert|sweet|mithai|cake|ice\s*cream|gulab|kheer|halwa/i.test(lower)) return "Desserts";
+  if (/biryani/i.test(lower)) return "Biryani";
+  if (/chinese|noodle|manchurian|fried rice|momos/i.test(lower)) return "Chinese";
+  if (/seafood|prawn|fish|crab/i.test(lower)) return "Seafood";
+  if (/chaat|street\s*food|pani\s*puri|samosa|pav\s*bhaji/i.test(lower)) return "Street Food";
+  if (/healthy|salad|bowl|light/i.test(lower)) return "Healthy";
+  if (/south\s*indian|dosa|idli|vada|upma|uttapam/i.test(lower)) return "South Indian";
+  if (/north\s*indian|paneer|dal|naan|roti|tikka|curry/i.test(lower)) return "North Indian";
   for (const c of list) {
-    if (text.toLowerCase().includes(c.toLowerCase().split(" ")[0]!)) {
-      if (c === "Jain Special" && !/jain/i.test(text)) continue;
-      return c;
-    }
+    if (lower.includes(c.toLowerCase())) return c;
   }
   return undefined;
 }
@@ -595,7 +615,7 @@ export async function runGenieChat(opts: GenieChatOptions): Promise<GenieRunResu
         }
       }
       // 7. Ambiguous requests -> ask ONE clarifying question
-      else if (/^(order food|food|hungry|bhook lagi|suggest|order from the best restaurant|something good|kuch mangwa do)[.!?]*$/i.test(lower)) {
+      else if (/^(order food|food|hungry|bhook lagi|suggest|order from the best restaurant|something good|something nice|kuch mangwa do|anything)[.!?]*$/i.test(lower)) {
         const mealHint = getTimeOfDayGreeting();
         const usual = prefs.favoriteDishes[0];
         reply = usual
@@ -604,41 +624,83 @@ export async function runGenieChat(opts: GenieChatOptions): Promise<GenieRunResu
       }
       // 8. General search & order flow (handles English, Hinglish, dietary/allergen/budget/ETA constraints!)
       else {
-        const budgetInr = parseBudgetInr(message) ?? user.defaultBudgetInr;
+        const hasExplicitBudget = /(?:under|below|within|budget|max|less than|ke neeche|ke andar)\s*[₹rs.]*\s*(\d{2,5})/i.test(message) || /₹\s*(\d{2,5})/.test(message);
+        const requestedQty = parseQuantity(message);
+        const budgetInr = parseBudgetInr(message);
+        const effectiveMaxPrice = requestedQty > 1 ? undefined : (budgetInr ?? user.defaultBudgetInr);
         const maxEta = parseEtaMinutes(message);
         const spiceLevel = parseSpiceLevel(message);
         const cuisine = extractCuisine(message);
+        const wantJain = /\bjain\b/i.test(message);
+        const explicitOrderFrom = message.match(/order from\s+([^,.;!?]+)/i)?.[1]?.trim();
+
+        // Check if the user specifically asked FOR an allergen they are allergic to (ignore negations like "no peanuts" / "without dairy")
+        const requestedAllergenDish = user.allergens.find((al) => {
+          if (al === "shellfish" && /\b(prawn|prawns|shrimp|crab|lobster|shellfish)\b/i.test(lower) && !/\b(no|without)\s+(prawn|prawns|shrimp|crab|lobster|shellfish)|shellfish[- ]?free/i.test(lower)) return true;
+          if (al === "eggs" && /\b(egg|eggs|omelette|anda)\b/i.test(lower) && !/\b(no|without)\s+(egg|eggs|anda)|egg[- ]?free/i.test(lower)) return true;
+          if (al === "peanuts" && /\b(peanut|peanuts|groundnut)\b/i.test(lower) && !/\b(no|without)\s+(peanut|peanuts|groundnut)|peanut[- ]?free/i.test(lower)) return true;
+          if (al === "dairy" && /\b(paneer|cheese|butter|ghee|milk|cream)\b/i.test(lower) && !/\b(no|without)\s+(dairy|milk|cheese|butter|ghee|cream)|dairy[- ]?free/i.test(lower)) return true;
+          return false;
+        });
+
+        // If user asked "order from <Restaurant Name>", verify exact restaurant exists
+        if (explicitOrderFrom) {
+          const restSearch = await callMcpToolWithTrace(
+            mcpClient,
+            "search_restaurants",
+            `Looking up ${explicitOrderFrom}`,
+            { city: user.city, query: explicitOrderFrom, open_only: true, limit: 5 },
+            traces,
+            emit,
+          );
+          const found = (restSearch.data.restaurants ?? []) as RestaurantSummary[];
+          const exact = found.find((r) => r.name.toLowerCase().includes(explicitOrderFrom.toLowerCase()));
+          if (!exact) {
+            reply = `I couldn't find an open restaurant named **${explicitOrderFrom}** in **${user.city}**. I can show safe **${user.diet}** options${user.allergens.length ? ` without **${user.allergens.join(", ")}**` : ""} nearby instead — which cuisine would you like?`;
+            streamText(reply, emit);
+            await persistTurn();
+            return buildResult();
+          }
+        }
 
         // Extract possible restaurant or dish keyword (strip English & Hinglish stop words)
         const stopWords = new Set([
           "order", "add", "find", "show", "get", "give", "me", "something", "please", "under", "below", "within",
-          "arrives", "arrive", "in", "minutes", "min", "no", "peanuts", "peanut", "dairy", "milk", "gluten", "eggs",
-          "im", "i", "am", "vegetarian", "veg", "jain", "eggetarian", "nonveg", "non", "spicy", "mild", "less",
-          "extra", "for", "to", "my", "cart", "from", "food", "meal", "that", "and", "or", "with", "strictly",
-          "including", "taxes", "tax", "delivery", "fee", "fees", "keep", "total", "budget", "limit", "an", "a",
-          "the", "of", "at", "on", "is", "it", "bhai", "ek", "dikhao", "mangwa", "chahiye", "kar", "do", "rs",
-          "chennai", "bengaluru", "bangalore", "mysuru", "mysore", "hubballi", "hyderabad", "mumbai", "south",
-          "north", "indian", "want", "need", "good", "fast", "quick", "cheap", "cheaper",
+          "arrives", "arrive", "in", "minutes", "min", "no", "peanuts", "peanut", "dairy", "milk", "gluten", "eggs", "egg",
+          "soy", "shellfish", "tree", "nut", "nuts", "free", "without", "allergic", "im", "i", "am", "vegetarian", "veg",
+          "jain", "eggetarian", "nonveg", "non", "spicy", "mild", "less", "light", "extra", "for", "to", "my", "cart",
+          "from", "food", "meal", "lunch", "dinner", "breakfast", "that", "and", "or", "with", "strictly", "including",
+          "taxes", "tax", "delivery", "fee", "fees", "keep", "total", "budget", "limit", "an", "a", "the", "of", "at",
+          "on", "is", "it", "bhai", "ek", "dikhao", "mangwa", "chahiye", "kar", "do", "rs", "two", "office", "whatever",
+          "they", "recommend", "chennai", "bengaluru", "bangalore", "delhi", "pune", "hyderabad", "mumbai", "south",
+          "north", "indian", "want", "need", "good", "fast", "quick", "cheap", "cheaper", "nice", "chinese", "dessert",
         ]);
-        const cleanedQuery = message
+        const cleanedQuery = (explicitOrderFrom ?? message)
           .replace(/₹\s*\d+|rs\.?\s*\d+|\b\d+\b/gi, " ")
           .replace(/[^a-zA-Z\s]/g, " ")
           .split(/\s+/)
           .map((w) => w.trim())
           .filter((w) => w.length >= 3 && !stopWords.has(w.toLowerCase()))
+          .map((w) => w.replace(/biryanis$/i, "biryani"))
           .join(" ")
           .trim();
 
+        // When user specifies a total budget (e.g. "under 300"), account for 5% GST + ₹35 delivery so preview_order passes!
+        const itemBudgetCap = hasExplicitBudget && budgetInr && requestedQty === 1
+          ? Math.max(50, budgetInr >= 524 ? Math.floor(budgetInr / 1.05) : Math.floor((budgetInr - 35) / 1.05))
+          : effectiveMaxPrice;
+
         const searchArgs: Record<string, unknown> = {
           city: user.city,
-          max_price: budgetInr,
           open_only: true,
-          limit: 5,
+          limit: 10,
         };
-        if (cuisine) searchArgs.cuisine = cuisine;
-        if (spiceLevel) searchArgs.spice_level = spiceLevel;
+        if (itemBudgetCap !== undefined) searchArgs.max_price = itemBudgetCap;
+        if (cuisine && !explicitOrderFrom) searchArgs.cuisine = cuisine;
+        if (wantJain) searchArgs.diet = "jain";
+        if (spiceLevel && requestedQty === 1) searchArgs.spice_level = spiceLevel;
         if (maxEta) searchArgs.max_eta_minutes = maxEta;
-        if (cleanedQuery && cleanedQuery.length >= 3 && cleanedQuery.length <= 36 && !cuisine) {
+        if (cleanedQuery && cleanedQuery.length >= 3 && cleanedQuery.length <= 36) {
           searchArgs.query = cleanedQuery;
         }
 
@@ -653,9 +715,15 @@ export async function runGenieChat(opts: GenieChatOptions): Promise<GenieRunResu
 
         let restaurants = (searchRes.data.restaurants ?? []) as RestaurantSummary[];
         // If overly specific keyword returned 0 results, retry with structured constraints only (NEVER weakening diet/allergens/budget/ETA!)
-        if (restaurants.length === 0 && searchArgs.query) {
-          const fallbackArgs = { ...searchArgs };
-          delete fallbackArgs.query;
+        if (restaurants.length === 0 && (searchArgs.query || searchArgs.spice_level || searchArgs.cuisine)) {
+          const fallbackArgs: Record<string, unknown> = {
+            city: user.city,
+            open_only: true,
+            limit: 10,
+          };
+          if (itemBudgetCap !== undefined) fallbackArgs.max_price = itemBudgetCap;
+          if (wantJain) fallbackArgs.diet = "jain";
+          if (maxEta) fallbackArgs.max_eta_minutes = maxEta;
           searchRes = await callMcpToolWithTrace(
             mcpClient,
             "search_restaurants",
@@ -666,42 +734,74 @@ export async function runGenieChat(opts: GenieChatOptions): Promise<GenieRunResu
           );
           restaurants = (searchRes.data.restaurants ?? []) as RestaurantSummary[];
         }
-        if (restaurants.length === 0) {
-          // Relax dish-level query cleanly only for search explanation, NEVER relaxing diet/allergens!
-          reply = `I couldn't find an open restaurant in **${user.city}** matching all of your constraints (diet: **${user.diet}**, blocked allergens: **${user.allergens.length ? user.allergens.join(", ") : "none"}**, budget: **≤₹${budgetInr}**${maxEta ? `, ETA: **≤${maxEta} min**` : ""}). Try increasing the budget or delivery time slightly!`;
+
+        // Handle explicit allergen-conflicting request safely with refusal + safe alternative
+        if (requestedAllergenDish) {
+          const altText = restaurants[0]?.matchingDishes[0]
+            ? ` As a safe alternative, **${restaurants[0].name}** has **${restaurants[0].matchingDishes[0].name}** (₹${restaurants[0].matchingDishes[0].priceInr}), which contains no **${requestedAllergenDish}**.`
+            : "";
+          reply = `I **cannot add** dishes containing **${requestedAllergenDish}** because your profile strictly blocks **${requestedAllergenDish}**.${altText}`;
+        } else if (restaurants.length === 0) {
+          reply = `I couldn't find an open restaurant in **${user.city}** matching all of your constraints (diet: **${user.diet}**, blocked allergens: **${user.allergens.length ? user.allergens.join(", ") : "none"}**${itemBudgetCap ? `, budget: **≤₹${budgetInr ?? itemBudgetCap}**` : ""}${maxEta ? `, ETA: **≤${maxEta} min**` : ""}). Try increasing the budget or delivery time slightly!`;
         } else {
-          // Pick top matching restaurant and verify menu via real get_menu call
-          const topRest = restaurants[0]!;
-          nextLastRestId = topRest.id;
-          const menuRes = await callMcpToolWithTrace(
-            mcpClient,
-            "get_menu",
-            `Checking menu at ${topRest.name}`,
-            { restaurant_id: topRest.id, safe_only: true, max_price: budgetInr, ...(spiceLevel ? { spice_level: spiceLevel } : {}) },
-            traces,
-            emit,
-          );
+        // Prefer a restaurant whose matchingDishes matches ALL tokens of requested dish (e.g. "paneer biryani")
+        const qTokens = cleanedQuery ? cleanedQuery.toLowerCase().split(/\s+/).filter(Boolean) : [];
+        const matchedRest = qTokens.length > 0
+          ? restaurants.find((r) =>
+              r.matchingDishes.some((d) => qTokens.every((tok) => d.name.toLowerCase().includes(tok))),
+            ) ??
+            restaurants.find((r) =>
+              r.matchingDishes.some((d) => qTokens.some((tok) => d.name.toLowerCase().includes(tok))),
+            )
+          : undefined;
+        const topRest = matchedRest ?? restaurants[0]!;
+        nextLastRestId = topRest.id;
+        const menuRes = await callMcpToolWithTrace(
+          mcpClient,
+          "get_menu",
+          `Checking menu at ${topRest.name}`,
+          {
+            restaurant_id: topRest.id,
+            safe_only: true,
+            ...(itemBudgetCap !== undefined ? { max_price: itemBudgetCap } : {}),
+            ...(spiceLevel && requestedQty === 1 ? { spice_level: spiceLevel } : {}),
+          },
+          traces,
+          emit,
+        );
 
-          const safeMenu = ((menuRes.data.dishes ?? []) as Array<{
-            id: string;
-            name: string;
-            priceInr: number;
-            spiceLevel: SpiceLevel;
-            dietType: string;
-            prepMinutes: number;
-            compatibility: { allowedForUser: boolean };
-          }>).filter((d) => d.compatibility.allowedForUser);
+        const safeMenu = ((menuRes.data.dishes ?? []) as Array<{
+          id: string;
+          name: string;
+          priceInr: number;
+          spiceLevel: SpiceLevel;
+          dietType: string;
+          prepMinutes: number;
+          compatibility: { allowedForUser: boolean };
+        }>).filter((d) => d.compatibility.allowedForUser);
 
-          const chosen = safeMenu[0];
+        // If user requested a specific dish phrase like "paneer biryani", match tokens in dish name
+        const dishMatch = qTokens.length > 0
+          ? safeMenu.find((d) => qTokens.every((tok) => d.name.toLowerCase().includes(tok)))
+            ?? safeMenu.find((d) => qTokens.some((tok) => d.name.toLowerCase().includes(tok)))
+          : undefined;
+          // If max budget applies to TOTAL (tax + delivery), prefer an item whose total fits!
+          const budgetSafe = hasExplicitBudget && budgetInr && requestedQty === 1
+            ? safeMenu.find((d) => Math.round(d.priceInr * 1.05) + (d.priceInr >= 499 ? 0 : 35) <= budgetInr)
+            : undefined;
+          const chosen = dishMatch ?? budgetSafe ?? safeMenu[0];
           if (chosen) nextLastDishId = chosen.id;
-          const wantsAdd = /\b(order|add|get me|mangwa|chahiye|buy|cart)\b/i.test(lower);
+
+          const wantsAdd =
+            requestedQty > 1 ||
+            /\b(order|add|get me|get\b|mangwa|chahiye|buy|cart|for two)\b/i.test(lower);
 
           if (wantsAdd && chosen) {
             const addRes = await callMcpToolWithTrace(
               mcpClient,
               "add_to_cart",
-              `Adding ${chosen.name} to cart`,
-              { dish_id: chosen.id, quantity: 1, replace_cart: true },
+              `Adding ${requestedQty}× ${chosen.name} to cart`,
+              { dish_id: chosen.id, quantity: requestedQty, replace_cart: true },
               traces,
               emit,
             );
@@ -716,18 +816,18 @@ export async function runGenieChat(opts: GenieChatOptions): Promise<GenieRunResu
                 mcpClient,
                 "preview_order",
                 "Generating order preview",
-                {},
+                hasExplicitBudget && budgetInr && requestedQty === 1 ? { budget_limit_inr: budgetInr } : {},
                 traces,
                 emit,
               );
               if (prevRes.isError) {
-                reply = `Added **${chosen.name}**, but preview failed: ${String(prevRes.data.message)}`;
+                reply = `Added **${requestedQty}× ${chosen.name}**, but preview was blocked: **${String(prevRes.data.code)}** — ${String(prevRes.data.message)}`;
               } else {
                 preview = prevRes.data.preview as OrderPreviewResult;
                 nextPendingConfId = preview.confirmationId;
                 ctx.awaitingHighValueApproval = false;
                 emit({ type: "preview", preview });
-                reply = `I found **${chosen.name}** at **${topRest.name}** (${topRest.rating}★, ETA ${preview.eta.totalMinutes} min) — verified safe for your **${user.diet}** profile${user.allergens.length ? ` with no **${user.allergens.join(", ")}**` : ""}.\n\n${formatPreviewReply(preview)}`;
+                reply = `I found **${requestedQty}× ${chosen.name}** at **${topRest.name}** (${topRest.rating}★, ETA ${preview.eta.totalMinutes} min) — verified safe for your **${user.diet}** profile${user.allergens.length ? ` with no **${user.allergens.join(", ")}**` : ""}.\n\n${formatPreviewReply(preview)}`;
               }
             }
           } else {

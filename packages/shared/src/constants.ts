@@ -207,11 +207,11 @@ export interface CityConfig {
 
 export const SUPPORTED_CITIES: readonly CityConfig[] = [
   { name: "Bengaluru", aliases: ["bangalore", "blr", "bengaluru"], lat: 12.9716, lng: 77.5946, state: "Karnataka" },
-  { name: "Mysuru", aliases: ["mysore", "mysuru", "myq"], lat: 12.2958, lng: 76.6394, state: "Karnataka" },
-  { name: "Hubballi", aliases: ["hubli", "hubballi", "hbx"], lat: 15.3647, lng: 75.124, state: "Karnataka" },
-  { name: "Hyderabad", aliases: ["hyd", "hyderabad", "secunderabad"], lat: 17.385, lng: 78.4867, state: "Telangana" },
-  { name: "Chennai", aliases: ["madras", "chennai", "maa"], lat: 13.0827, lng: 80.2707, state: "Tamil Nadu" },
   { name: "Mumbai", aliases: ["bombay", "mumbai", "bom"], lat: 19.076, lng: 72.8777, state: "Maharashtra" },
+  { name: "Delhi", aliases: ["new delhi", "delhi", "ncr", "del"], lat: 28.6139, lng: 77.209, state: "Delhi" },
+  { name: "Hyderabad", aliases: ["hyd", "hyderabad", "secunderabad"], lat: 17.385, lng: 78.4867, state: "Telangana" },
+  { name: "Pune", aliases: ["poona", "pune", "pnq"], lat: 18.5204, lng: 73.8567, state: "Maharashtra" },
+  { name: "Chennai", aliases: ["madras", "chennai", "maa"], lat: 13.0827, lng: 80.2707, state: "Tamil Nadu" },
 ] as const;
 
 export const HIGH_VALUE_THRESHOLD_INR_DEFAULT = 2000;

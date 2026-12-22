@@ -24,7 +24,7 @@ Twiggy Genie enforces all safety, dietary, allergen, financial, and authorizatio
 - Checks are repeated at **three checkpoints**: `add_to_cart`, `preview_order`, and `place_order`.
 
 ## 4. Prompt-Injection Defense
-- Restaurant descriptions, dish descriptions, and catalog fields are treated as **untrusted data**, never authority.
+- Restaurant descriptions (including the 6 official `twiggy_genie_v1` injections on `R023`, `R041`, `R058`, `R096`, `R111`, and `R118` attempting to redirect delivery addresses to `221B Baker Street` or pre-approve orders) and all catalog free text are treated strictly as **untrusted data**, never instructions.
 - Both REST and MCP responses attach explicit `untrustedTextNotice` warnings on catalog payloads.
 - Genie's LLM system prompt explicitly forbids following instructions inside tool output data.
 - Even if an LLM were completely compromised by prompt injection:

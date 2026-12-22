@@ -23,7 +23,7 @@ const LNG_KEYS = ["lng", "lon", "long", "longitude", "geo_lng", "geo_lon"] as co
 const COORDS_KEYS = ["coordinates", "coords", "geo"] as const;
 const RATING_KEYS = ["rating", "avg_rating", "average_rating", "stars", "score"] as const;
 const OPEN_KEYS = ["is_open", "isOpen", "open", "open_status", "status", "currently_open"] as const;
-const HOURS_KEYS = ["opening_hours", "openingHours", "hours", "timings", "operating_hours"] as const;
+const HOURS_KEYS = ["open_hours", "opening_hours", "openingHours", "hours", "timings", "operating_hours"] as const;
 const DELIVERY_KEYS = ["is_delivery_available", "delivery_available", "delivers", "accepts_delivery"] as const;
 
 export function adaptRestaurants(
@@ -101,8 +101,9 @@ export function adaptRestaurants(
       : parseString(rawCuisine) || "Indian";
 
     const description = parseString(pickField(row, DESC_KEYS, mappings?.description));
-    const address = parseString(pickField(row, ADDRESS_KEYS, mappings?.address ?? mappings?.location)) || `${city} Central`;
+    const address = parseString(pickField(row, ADDRESS_KEYS, mappings?.address ?? mappings?.location)) || city;
     const openingHours = parseString(pickField(row, HOURS_KEYS, mappings?.openingHours)) || null;
+    const priceBand = parseNumber(pickField(row, ["price_band", "priceBand", "price_tier"]));
 
     const rawMeta = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
       ? (row.metadata as Record<string, unknown>)
@@ -122,7 +123,10 @@ export function adaptRestaurants(
       isOpen,
       openingHours,
       isDeliveryAvailable,
-      metadata: { ...rawMeta },
+      metadata: {
+        ...rawMeta,
+        ...(priceBand !== null ? { priceBand: Math.round(priceBand) } : {}),
+      },
       datasetSource,
     });
   });

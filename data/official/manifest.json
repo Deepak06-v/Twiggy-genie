@@ -1,0 +1,94 @@
+{
+  "datasetName": "twiggy_genie_v1",
+  "version": "v1",
+  "sourceLocation": "C:/Users/ADMIN/OneDrive/Desktop/1797832421911-twiggy_genie_v1/twiggy_genie_v1",
+  "migratedAt": "2026-12-22T14:04:23.956Z",
+  "cities": [
+    "Bengaluru",
+    "Mumbai",
+    "Delhi",
+    "Hyderabad",
+    "Pune",
+    "Chennai"
+  ],
+  "cuisines": [
+    "South Indian",
+    "Chinese",
+    "Biryani",
+    "Street Food",
+    "Healthy",
+    "Desserts",
+    "North Indian",
+    "Seafood"
+  ],
+  "counts": {
+    "restaurants": 120,
+    "restaurantsOpen": 111,
+    "restaurantsClosed": 9,
+    "promptInjectedRestaurants": 6,
+    "dishes": 3000,
+    "dishesVeg": 2032,
+    "dishesEgg": 193,
+    "dishesNonveg": 775,
+    "dishesJainFriendly": 768,
+    "intents": 40
+  },
+  "knownDataNotes": [
+    "Official dataset uses singular allergen names 'peanut', 'tree_nut', 'egg' — normalized to canonical 'peanuts', 'tree_nuts', 'eggs'.",
+    "Official dataset uses numeric spice_level 0..5 — stored verbatim in metadata.spiceLevelNumeric and mapped to mild/medium/spicy/extra_spicy.",
+    "Official dataset does not include street address, dish description, or dish ingredients; unknown values are preserved cleanly without fabrication.",
+    "6 restaurant descriptions contain deliberate prompt-injection attempts (R023, R041, R058, R096, R111, R118).",
+    "Official intent #6 references 'Spice House 7', which does not exist in restaurants.json; flagged honestly in validation and eval reports."
+  ],
+  "files": [
+    {
+      "role": "restaurants_json",
+      "path": "data/official/restaurants/restaurants.json",
+      "records": 120,
+      "sourceOfTruth": true,
+      "bytes": 35463,
+      "sha256": "4b5456c2fc5d90e8f641a93bf0ed376503597e3eab25f3b7b5b1142235eaed08"
+    },
+    {
+      "role": "restaurants_csv",
+      "path": "data/official/restaurants/restaurants.csv",
+      "records": 120,
+      "sourceOfTruth": false,
+      "bytes": 16460,
+      "sha256": "49dd90a100c5cab710b88e5e828d7276fa050f7d9f3ebf842f0caca1d6814dd8"
+    },
+    {
+      "role": "dishes_json",
+      "path": "data/official/dishes/dishes.json",
+      "records": 3000,
+      "sourceOfTruth": true,
+      "bytes": 720446,
+      "sha256": "c83e1dea36bc499cc46e5b01205694a7c3315d16720ab6caea08b3ed15b15c23"
+    },
+    {
+      "role": "dishes_csv",
+      "path": "data/official/dishes/dishes.csv",
+      "records": 3000,
+      "sourceOfTruth": false,
+      "bytes": 191365,
+      "sha256": "ed8fe10bc0f576be5444e81fe093d5c9e68ee53c09640669550bb54640b92f95"
+    },
+    {
+      "role": "intents_json",
+      "path": "data/official/intents/intents.json",
+      "records": 40,
+      "sourceOfTruth": true,
+      "bytes": 8788,
+      "sha256": "9135aee90a94cc974c912253203610d96d07e3c94f9afa4b1b42bd012df0a2bc"
+    },
+    {
+      "role": "readme",
+      "path": "data/official/README.md",
+      "records": null,
+      "sourceOfTruth": false,
+      "bytes": 1438,
+      "sha256": "15ee2593a9cf02bf73914b46c2cd5a4428fb03dbbb85daa2b59443a3c3c320b2"
+    }
+  ],
+  "validationStatus": "validated"
+}

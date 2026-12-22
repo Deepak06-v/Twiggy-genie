@@ -38,6 +38,7 @@ export interface RestaurantSummary {
   rating: number;
   isOpen: boolean;
   openingHours: string | null;
+  priceBand?: number | null;
   isDeliveryAvailable: boolean;
   minPriceInr: number | null;
   safeDishCount: number;
@@ -46,6 +47,7 @@ export interface RestaurantSummary {
     name: string;
     priceInr: number;
     spiceLevel: SpiceLevel;
+    spiceRating?: number | null;
     dietType: DishDiet;
     isJainFriendly: boolean;
     prepMinutes: number;
@@ -69,6 +71,7 @@ export interface DishView {
   jainVerified: boolean;
   isEggetarianCompatible: boolean | null;
   spiceLevel: SpiceLevel;
+  spiceRating?: number | null;
   allergens: string[];
   allergensKnown: boolean;
   ingredients: string[];
