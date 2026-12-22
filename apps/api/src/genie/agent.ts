@@ -903,6 +903,53 @@ function formatPreviewReply(p: OrderPreviewResult): string {
   return msg;
 }
 
+function compactToolResultForLlm(toolName: string, data: McpParsedResponse): string {
+  if (toolName === "search_restaurants" && Array.isArray(data.restaurants)) {
+    const slim = (data.restaurants as RestaurantSummary[]).slice(0, 6).map((r) => ({
+      id: r.id,
+      name: r.name,
+      cuisine: r.cuisine,
+      city: r.city,
+      rating: r.rating,
+      isOpen: r.isOpen,
+      etaMin: r.eta.totalMinutes,
+      minPriceInr: r.minPriceInr,
+      safeDishCount: r.safeDishCount,
+      topDishes: r.matchingDishes.slice(0, 3).map((d) => ({
+        id: d.id,
+        name: d.name,
+        priceInr: d.priceInr,
+        spice: d.spiceRating ?? d.spiceLevel,
+        diet: d.dietType,
+        jain: d.isJainFriendly,
+      })),
+    }));
+    return JSON.stringify({ ok: data.ok, count: data.count, restaurants: slim });
+  }
+  if (toolName === "get_menu" && Array.isArray(data.dishes)) {
+    const rest = data.restaurant as Record<string, unknown> | undefined;
+    const slimDishes = (data.dishes as Array<Record<string, unknown>>).slice(0, 12).map((d) => ({
+      id: d.id,
+      name: d.name,
+      priceInr: d.priceInr,
+      diet: d.dietType,
+      jain: d.isJainFriendly,
+      spice: d.spiceRating ?? d.spiceLevel,
+      allergens: d.allergens,
+      prepMin: d.prepMinutes,
+      allowed: (d.compatibility as { allowedForUser?: boolean } | undefined)?.allowedForUser,
+    }));
+    return JSON.stringify({
+      ok: data.ok,
+      restaurant: rest ? { id: rest.id, name: rest.name, isOpen: rest.isOpen, rating: rest.rating, etaMin: (rest.eta as { totalMinutes?: number } | undefined)?.totalMinutes } : undefined,
+      totalDishes: data.totalDishes,
+      safeDishesCount: data.safeDishesCount,
+      dishes: slimDishes,
+    });
+  }
+  return JSON.stringify(data);
+}
+
 async function runWithOpenAiCompatibleOrGemini(params: {
   llmCfg: ReturnType<typeof getLlmConfig>;
   db: TwiggyDatabase;
@@ -973,24 +1020,30 @@ async function runWithOpenAiCompatibleOrGemini(params: {
 
   let finalReply = "Done.";
   for (let step = 0; step < 6; step++) {
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${llmCfg.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: llmCfg.model,
-        messages,
-        tools: openAiTools,
-        tool_choice: "auto",
-        temperature: 0.2,
-      }),
-    });
+    let resp: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      resp = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${llmCfg.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: llmCfg.model,
+          messages,
+          tools: openAiTools,
+          tool_choice: "auto",
+          temperature: 0.2,
+          max_tokens: 700,
+        }),
+      });
+      if (resp.status !== 429 || attempt === 1) break;
+      await new Promise((r) => setTimeout(r, 4000));
+    }
 
-    if (!resp.ok) {
-      const txt = await resp.text();
-      throw new Error(`LLM provider returned ${resp.status}: ${txt.slice(0, 240)}`);
+    if (!resp || !resp.ok) {
+      const txt = resp ? await resp.text() : "No response";
+      throw new Error(`LLM provider returned ${resp?.status ?? 0}: ${txt.slice(0, 240)}`);
     }
 
     const json = (await resp.json()) as {
@@ -1051,7 +1104,7 @@ async function runWithOpenAiCompatibleOrGemini(params: {
       messages.push({
         role: "tool",
         tool_call_id: tc.id,
-        content: JSON.stringify(res.data),
+        content: compactToolResultForLlm(tc.function.name, res.data),
       });
     }
   }
