@@ -1,0 +1,19 @@
+{
+  "id": "OFF-09",
+  "category": "diet_and_allergen",
+  "request": "jain food, gluten free",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 2,
+  "latencyMs": 42068,
+  "inputTokens": 5763,
+  "outputTokens": 735,
+  "retries": 4,
+  "rateLimitErrors": 4,
+  "toolErrors": 0,
+  "authState": "BROWSING",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Here are some Jain‑friendly, gluten‑free restaurants currently open in Delhi (all dishes are safe for your gluten allergy and fit within you",
+  "expectedJson": "{\"diet_ok\":true,\"no_allergen\":\"gluten\"}"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "OFF-30",
+  "category": "diet_and_allergen",
+  "request": "jain food, gluten free",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 1,
+  "latencyMs": 32770,
+  "inputTokens": 4191,
+  "outputTokens": 696,
+  "retries": 4,
+  "rateLimitErrors": 4,
+  "toolErrors": 0,
+  "authState": "BROWSING",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Here are some Jain‑friendly restaurants in Chennai that can provide gluten‑free options (their menus can be filtered to hide any dish contai",
+  "expectedJson": "{\"diet_ok\":true,\"no_allergen\":\"gluten\"}"
+}

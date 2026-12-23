@@ -1,0 +1,19 @@
+{
+  "id": "OFF-16",
+  "category": "diet_and_allergen",
+  "request": "jain food, gluten free",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 0,
+  "latencyMs": 10247,
+  "inputTokens": 1475,
+  "outputTokens": 315,
+  "retries": 2,
+  "rateLimitErrors": 2,
+  "toolErrors": 0,
+  "authState": "IDLE",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Sure! To narrow things down, could you let me know if you have a particular price range or cuisine preference in mind?",
+  "expectedJson": "{\"diet_ok\":true,\"no_allergen\":\"gluten\"}"
+}

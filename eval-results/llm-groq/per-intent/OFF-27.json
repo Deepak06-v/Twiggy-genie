@@ -1,0 +1,19 @@
+{
+  "id": "OFF-27",
+  "category": "budget_and_safety",
+  "request": "a dessert under 150",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 1,
+  "latencyMs": 27605,
+  "inputTokens": 3539,
+  "outputTokens": 403,
+  "retries": 3,
+  "rateLimitErrors": 3,
+  "toolErrors": 0,
+  "authState": "BROWSING",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Here are a few vegetarian dessert options in Delhi that are **≤ ₹150** (all are safe for your tree‑nut allergy): | # | Restaurant | Dish (pr",
+  "expectedJson": "{\"no_allergen\":\"tree_nut\",\"max_total\":150}"
+}

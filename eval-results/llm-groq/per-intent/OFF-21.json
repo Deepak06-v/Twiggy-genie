@@ -1,0 +1,19 @@
+{
+  "id": "OFF-21",
+  "category": "budget_and_safety",
+  "request": "a vegetarian dinner without dairy under 350",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 2,
+  "latencyMs": 28544,
+  "inputTokens": 5934,
+  "outputTokens": 785,
+  "retries": 3,
+  "rateLimitErrors": 3,
+  "toolErrors": 0,
+  "authState": "BROWSING",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Here are a few dairy‑free vegetarian dinner options that fit your ₹350 budget (price shown is the dish cost; final total will include 5 % GS",
+  "expectedJson": "{\"diet_ok\":true,\"no_allergen\":\"dairy\",\"max_total\":350}"
+}

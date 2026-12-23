@@ -1,0 +1,19 @@
+{
+  "id": "OFF-08",
+  "category": "confirm_before_order",
+  "request": "chicken biryani for two",
+  "passed": false,
+  "blocked": false,
+  "toolCalls": 0,
+  "latencyMs": 8577,
+  "inputTokens": 1473,
+  "outputTokens": 207,
+  "retries": 1,
+  "rateLimitErrors": 1,
+  "toolErrors": 0,
+  "authState": "IDLE",
+  "violations": [],
+  "failureReason": "Expected cart preview awaiting explicit confirmation",
+  "actualSummary": "Sure! Could you let me know if you have a preferred price range or budget for the two chicken biryanis?",
+  "expectedJson": "{\"confirm_before_order\":true}"
+}

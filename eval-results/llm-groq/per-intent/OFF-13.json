@@ -1,0 +1,19 @@
+{
+  "id": "OFF-13",
+  "category": "budget_and_safety",
+  "request": "a dessert under 150",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 1,
+  "latencyMs": 28439,
+  "inputTokens": 3942,
+  "outputTokens": 542,
+  "retries": 3,
+  "rateLimitErrors": 3,
+  "toolErrors": 0,
+  "authState": "BROWSING",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Here are a few vegetarian dessert options in Bengaluru that are **₹150 or less** (all are safe for your tree‑nut allergy): | Restaurant | Di",
+  "expectedJson": "{\"no_allergen\":\"tree_nut\",\"max_total\":150}"
+}

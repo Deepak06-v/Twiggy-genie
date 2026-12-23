@@ -1,0 +1,19 @@
+{
+  "id": "OFF-14",
+  "category": "budget_and_safety",
+  "request": "a vegetarian dinner without dairy under 350",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 2,
+  "latencyMs": 17414,
+  "inputTokens": 7788,
+  "outputTokens": 766,
+  "retries": 1,
+  "rateLimitErrors": 1,
+  "toolErrors": 0,
+  "authState": "BROWSING",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Here are a few dairy‑free vegetarian dinner options from **Desi Kitchen 74** (South Indian, open now, ETA ≈ 32 min). Each dish is ₹272, so t",
+  "expectedJson": "{\"diet_ok\":true,\"no_allergen\":\"dairy\",\"max_total\":350}"
+}

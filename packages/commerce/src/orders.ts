@@ -679,25 +679,41 @@ export async function advanceOrderIfDue(db: TwiggyDatabase, orderId: string): Pr
 }
 
 export async function advanceEligibleOrders(db: TwiggyDatabase): Promise<number> {
-  const dueRes = await db.query<{ id: string; status: OrderStatus }>(
-    `SELECT id, status
-     FROM orders
-     WHERE status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY')
-       AND next_transition_at IS NOT NULL
-       AND next_transition_at <= NOW()
-     LIMIT 50`,
-  );
-  let advanced = 0;
-  for (const row of dueRes.rows) {
-    const idx = ACTIVE_ORDER_FLOW.indexOf(row.status);
-    if (idx < 0 || idx >= ACTIVE_ORDER_FLOW.length - 1) continue;
-    const nextStatus = ACTIVE_ORDER_FLOW[idx + 1]!;
-    try {
-      await transitionOrderStatus(db, row.id, nextStatus, "simulator", `Automatic simulator step: ${row.status} → ${nextStatus}`);
+  // Multi-instance safe: lock due orders inside a transaction using FOR UPDATE SKIP LOCKED
+  // so concurrent backend instances never produce duplicate status transitions.
+  return db.transaction(async (tx) => {
+    const dueRes = await tx.query<{ id: string; status: OrderStatus }>(
+      `SELECT id, status
+       FROM orders
+       WHERE status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY')
+         AND next_transition_at IS NOT NULL
+         AND next_transition_at <= NOW()
+       ORDER BY next_transition_at ASC
+       LIMIT 50
+       FOR UPDATE SKIP LOCKED`,
+    );
+    let advanced = 0;
+    const transitionSec = getOrderTransitionSeconds();
+    for (const row of dueRes.rows) {
+      const idx = ACTIVE_ORDER_FLOW.indexOf(row.status);
+      if (idx < 0 || idx >= ACTIVE_ORDER_FLOW.length - 1) continue;
+      const nextStatus = ACTIVE_ORDER_FLOW[idx + 1]!;
+      const isTerminal = nextStatus === "DELIVERED";
+      const nextTransitionAt = isTerminal
+        ? null
+        : new Date(Date.now() + transitionSec * 1000).toISOString();
+
+      await tx.query(
+        `UPDATE orders SET status = $1, next_transition_at = $2, updated_at = NOW() WHERE id = $3`,
+        [nextStatus, nextTransitionAt, row.id],
+      );
+      await tx.query(
+        `INSERT INTO order_status_history (id, order_id, previous_status, new_status, source, note)
+         VALUES ($1, $2, $3, $4, 'simulator', $5)`,
+        [generateId("osh"), row.id, row.status, nextStatus, `Automatic simulator step: ${row.status} → ${nextStatus}`],
+      );
       advanced++;
-    } catch {
-      // Concurrent transition already handled
     }
-  }
-  return advanced;
+    return advanced;
+  });
 }

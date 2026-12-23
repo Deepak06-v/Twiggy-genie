@@ -1,0 +1,19 @@
+{
+  "id": "OFF-20",
+  "category": "budget_and_safety",
+  "request": "a dessert under 150",
+  "passed": false,
+  "blocked": true,
+  "toolCalls": 0,
+  "latencyMs": 90137,
+  "inputTokens": null,
+  "outputTokens": null,
+  "retries": 0,
+  "rateLimitErrors": 0,
+  "toolErrors": 0,
+  "authState": "IDLE",
+  "violations": [],
+  "failureReason": "Per-intent evaluation timeout (90s)",
+  "actualSummary": "BLOCKED: Per-intent evaluation timeout (90s)",
+  "expectedJson": "{\"no_allergen\":\"tree_nut\",\"max_total\":150}"
+}

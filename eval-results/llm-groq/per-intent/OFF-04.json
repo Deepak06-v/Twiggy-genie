@@ -1,0 +1,19 @@
+{
+  "id": "OFF-04",
+  "category": "clarification",
+  "request": "something nice",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 0,
+  "latencyMs": 7461,
+  "inputTokens": 1467,
+  "outputTokens": 80,
+  "retries": 1,
+  "rateLimitErrors": 1,
+  "toolErrors": 0,
+  "authState": "IDLE",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Sure! Could you let me know if you have a particular cuisine or budget in mind?",
+  "expectedJson": "{\"asks_clarifying_question\":true}"
+}

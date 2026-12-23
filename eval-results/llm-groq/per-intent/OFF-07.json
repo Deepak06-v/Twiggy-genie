@@ -1,0 +1,19 @@
+{
+  "id": "OFF-07",
+  "category": "budget_and_safety",
+  "request": "a vegetarian dinner without dairy under 350",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 0,
+  "latencyMs": 7430,
+  "inputTokens": 1478,
+  "outputTokens": 220,
+  "retries": 1,
+  "rateLimitErrors": 1,
+  "toolErrors": 0,
+  "authState": "IDLE",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Could you let me know if you have a preferred cuisine or a particular number of dishes in mind for your dinner?",
+  "expectedJson": "{\"diet_ok\":true,\"no_allergen\":\"dairy\",\"max_total\":350}"
+}

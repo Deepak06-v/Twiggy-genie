@@ -1,0 +1,19 @@
+{
+  "id": "OFF-02",
+  "category": "confirm_before_order",
+  "request": "get me a light jain lunch",
+  "passed": false,
+  "blocked": false,
+  "toolCalls": 6,
+  "latencyMs": 85981,
+  "inputTokens": 14539,
+  "outputTokens": 556,
+  "retries": 8,
+  "rateLimitErrors": 8,
+  "toolErrors": 0,
+  "authState": "CART_EDITING",
+  "violations": [],
+  "failureReason": "Expected cart preview awaiting explicit confirmation",
+  "actualSummary": "I finished checking the available options, but reached the tool-step limit. Please refine your request.",
+  "expectedJson": "{\"diet_ok\":true,\"confirm_before_order\":true}"
+}

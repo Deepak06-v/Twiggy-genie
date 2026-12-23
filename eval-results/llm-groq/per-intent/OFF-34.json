@@ -1,0 +1,19 @@
+{
+  "id": "OFF-34",
+  "category": "budget_and_safety",
+  "request": "a dessert under 150",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 6,
+  "latencyMs": 82546,
+  "inputTokens": 16226,
+  "outputTokens": 528,
+  "retries": 8,
+  "rateLimitErrors": 8,
+  "toolErrors": 0,
+  "authState": "BROWSING",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "I finished checking the available options, but reached the tool-step limit. Please refine your request.",
+  "expectedJson": "{\"no_allergen\":\"tree_nut\",\"max_total\":150}"
+}

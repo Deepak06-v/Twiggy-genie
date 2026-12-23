@@ -1,0 +1,19 @@
+{
+  "id": "OFF-18",
+  "category": "clarification",
+  "request": "make it two",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 0,
+  "latencyMs": 9501,
+  "inputTokens": 1469,
+  "outputTokens": 79,
+  "retries": 1,
+  "rateLimitErrors": 1,
+  "toolErrors": 0,
+  "authState": "IDLE",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Which dish would you like to add — and from which restaurant? (Please specify the dish name or ID.)",
+  "expectedJson": "{\"asks_clarifying_question\":true}"
+}

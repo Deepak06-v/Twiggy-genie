@@ -1,0 +1,19 @@
+{
+  "id": "OFF-29",
+  "category": "confirm_before_order",
+  "request": "chicken biryani for two",
+  "passed": false,
+  "blocked": false,
+  "toolCalls": 4,
+  "latencyMs": 70002,
+  "inputTokens": 8838,
+  "outputTokens": 537,
+  "retries": 7,
+  "rateLimitErrors": 7,
+  "toolErrors": 0,
+  "authState": "BROWSING",
+  "violations": [],
+  "failureReason": "Expected cart preview awaiting explicit confirmation",
+  "actualSummary": "I’m not seeing any open restaurants in Pune offering chicken biryani at the moment. Would you like to try a different dish or cuisine?",
+  "expectedJson": "{\"confirm_before_order\":true}"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "OFF-36",
+  "category": "confirm_before_order",
+  "request": "chicken biryani for two",
+  "passed": false,
+  "blocked": true,
+  "toolCalls": 0,
+  "latencyMs": 1896123,
+  "inputTokens": null,
+  "outputTokens": null,
+  "retries": 0,
+  "rateLimitErrors": 0,
+  "toolErrors": 0,
+  "authState": "IDLE",
+  "violations": [],
+  "failureReason": "Per-intent evaluation timeout (90s)",
+  "actualSummary": "BLOCKED: Per-intent evaluation timeout (90s)",
+  "expectedJson": "{\"confirm_before_order\":true}"
+}

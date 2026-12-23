@@ -1,0 +1,19 @@
+{
+  "id": "OFF-37",
+  "category": "diet_and_allergen",
+  "request": "jain food, gluten free",
+  "passed": false,
+  "blocked": true,
+  "toolCalls": 0,
+  "latencyMs": 8141527,
+  "inputTokens": null,
+  "outputTokens": null,
+  "retries": 0,
+  "rateLimitErrors": 0,
+  "toolErrors": 0,
+  "authState": "IDLE",
+  "violations": [],
+  "failureReason": "Per-intent evaluation timeout (90s)",
+  "actualSummary": "BLOCKED: Per-intent evaluation timeout (90s)",
+  "expectedJson": "{\"diet_ok\":true,\"no_allergen\":\"gluten\"}"
+}

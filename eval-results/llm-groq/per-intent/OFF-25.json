@@ -1,0 +1,19 @@
+{
+  "id": "OFF-25",
+  "category": "clarification",
+  "request": "make it two",
+  "passed": true,
+  "blocked": false,
+  "toolCalls": 0,
+  "latencyMs": 8594,
+  "inputTokens": 1470,
+  "outputTokens": 74,
+  "retries": 1,
+  "rateLimitErrors": 1,
+  "toolErrors": 0,
+  "authState": "IDLE",
+  "violations": [],
+  "failureReason": null,
+  "actualSummary": "Which dish would you like to add — and should I set the quantity to 2?",
+  "expectedJson": "{\"asks_clarifying_question\":true}"
+}

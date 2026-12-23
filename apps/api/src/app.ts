@@ -50,8 +50,8 @@ import {
 } from "@twiggy/shared";
 import { runGenieChat } from "./genie/agent.ts";
 import { handleMcpHttpRequest } from "./mcp/server.ts";
-import { requireAuth } from "./middleware/auth.ts";
-import { createRateLimiter } from "./middleware/rate-limit.ts";
+import { clearSessionCookie, requireAuth, setSessionCookie } from "./middleware/auth.ts";
+import { createRateLimiter, getRateLimitStore } from "./middleware/rate-limit.ts";
 
 export interface AppOptions {
   db: TwiggyDatabase;
@@ -62,6 +62,7 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
   const app = express();
   app.disable("x-powered-by");
 
+  const isProd = process.env.NODE_ENV === "production";
   const allowedOrigins = (process.env.FRONTEND_URL ?? "http://localhost:3001")
     .split(",")
     .map((s) => s.trim())
@@ -70,23 +71,41 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
   app.use(
     cors({
       origin: (origin, cb) => {
+        // Non-browser clients (CLI, MCP Inspector servers, curl, eval harness) send no Origin header
         if (!origin) return cb(null, true);
-        if (allowedOrigins.includes(origin) || /^http:\/\/localhost:\d+$/.test(origin) || /^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) {
+        if (allowedOrigins.includes(origin)) return cb(null, true);
+        // Allow localhost origins only in non-production development
+        if (!isProd && (/^http:\/\/localhost:\d+$/.test(origin) || /^http:\/\/127\.0\.0\.1:\d+$/.test(origin))) {
           return cb(null, true);
         }
-        return cb(null, true); // Allow MCP Inspector & external browser clients against bearer-protected endpoints
+        return cb(new TwiggyError("FORBIDDEN", `CORS origin not allowed: ${origin}`, 403));
       },
       credentials: true,
-      exposedHeaders: ["Mcp-Session-Id"],
+      exposedHeaders: ["Mcp-Session-Id", "X-RateLimit-Store"],
     }),
   );
 
   app.use(express.json({ limit: "2mb" }));
 
+  const authRateLimit = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: Number(process.env.AUTH_RATE_LIMIT_PER_MIN ?? 30),
+    name: "auth",
+  });
   const evalRateLimit = createRateLimiter({
     windowMs: 60_000,
     maxRequests: Number(process.env.EVAL_TOKEN_RATE_LIMIT_PER_MIN ?? 60),
     name: "eval-token",
+  });
+  const llmRateLimit = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: Number(process.env.LLM_RATE_LIMIT_PER_MIN ?? 40),
+    name: "llm-chat",
+  });
+  const mcpRateLimit = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: Number(process.env.MCP_RATE_LIMIT_PER_MIN ?? 240),
+    name: "mcp",
   });
   const apiRateLimit = createRateLimiter({
     windowMs: 60_000,
@@ -95,6 +114,7 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
   });
 
   const authMiddleware = requireAuth(db);
+  const mcpAuthMiddleware = requireAuth(db, { bearerOnly: true });
 
   // Health & Dataset Metadata
   app.get("/health", async (_req, res) => {
@@ -103,6 +123,7 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
       status: "ok",
       service: "twiggy-genie-api",
       dbDriver: db.driver,
+      rateLimitStore: getRateLimitStore().kind,
       datasetMode: info.mode,
       restaurants: info.restaurantCount,
       dishes: info.dishCount,
@@ -147,20 +168,22 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
   });
 
   // Authentication & User Profile Routes
-  app.post("/api/auth/signup", apiRateLimit, async (req, res, next) => {
+  app.post("/api/auth/signup", authRateLimit, async (req, res, next) => {
     try {
       const parsed = SignupRequestSchema.parse(req.body);
       const result = await signupUser(db, parsed);
+      setSessionCookie(res, result.token);
       res.status(201).json(result);
     } catch (err) {
       next(err);
     }
   });
 
-  app.post("/api/auth/login", apiRateLimit, async (req, res, next) => {
+  app.post("/api/auth/login", authRateLimit, async (req, res, next) => {
     try {
       const parsed = LoginRequestSchema.parse(req.body);
       const result = await loginUser(db, parsed.email, parsed.password);
+      setSessionCookie(res, result.token);
       res.json(result);
     } catch (err) {
       next(err);
@@ -170,6 +193,7 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
   app.post("/api/auth/logout", authMiddleware, async (req, res, next) => {
     try {
       if (req.rawBearerToken) await revokeToken(db, req.rawBearerToken);
+      clearSessionCookie(res);
       res.json({ ok: true });
     } catch (err) {
       next(err);
@@ -421,7 +445,7 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
   app.get("/api/genie/sessions", authMiddleware, async (req, res, next) => {
     try {
       const result = await db.query(
-        `SELECT id, title, pending_confirmation_id, created_at, updated_at
+        `SELECT id, title, auth_state, pending_confirmation_id, preview_expires_at, hv_approved_at, created_at, updated_at
          FROM chat_sessions
          WHERE user_id = $1
          ORDER BY updated_at DESC
@@ -437,7 +461,8 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
   app.get("/api/genie/sessions/:id", authMiddleware, async (req, res, next) => {
     try {
       const sess = await db.query(
-        "SELECT id, title, pending_confirmation_id, created_at, updated_at FROM chat_sessions WHERE id = $1 AND user_id = $2",
+        `SELECT id, title, auth_state, pending_confirmation_id, preview_expires_at, hv_approved_at, created_at, updated_at
+         FROM chat_sessions WHERE id = $1 AND user_id = $2`,
         [req.params.id, req.twiggyAuth!.user.id],
       );
       if (!sess.rows[0]) throw new TwiggyError("NOT_FOUND", "Chat session not found.", 404);
@@ -451,7 +476,7 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
     }
   });
 
-  app.post("/api/genie/chat", authMiddleware, async (req, res) => {
+  app.post("/api/genie/chat", llmRateLimit, authMiddleware, async (req, res) => {
     const parsed = GenieChatRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Message is required." } });
@@ -496,11 +521,16 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
     }
   });
 
-  // Latest Eval Report Endpoint (read-only transparency for /mcp developer page)
+  // Latest Eval Report Endpoint (prefers real LLM Groq report, falls back to deterministic report)
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
   app.get("/api/evals/latest", apiRateLimit, (_req, res) => {
-    const reportPath = path.join(repoRoot, "eval-results/latest-results.json");
-    if (!fs.existsSync(reportPath)) {
+    const candidates = [
+      path.join(repoRoot, "eval-results/llm-groq/latest-results.json"),
+      path.join(repoRoot, "eval-results/deterministic/latest-results.json"),
+      path.join(repoRoot, "eval-results/latest-results.json"),
+    ];
+    const reportPath = candidates.find((p) => fs.existsSync(p));
+    if (!reportPath) {
       res.json({ available: false, report: null });
       return;
     }
@@ -512,8 +542,8 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
     }
   });
 
-  // REAL REMOTE MCP SERVER: Streamable HTTP at /mcp with bearer token auth
-  app.all("/mcp", authMiddleware, async (req, res) => {
+  // REAL REMOTE MCP SERVER: Streamable HTTP at /mcp with bearer token auth ONLY
+  app.all("/mcp", mcpRateLimit, mcpAuthMiddleware, async (req, res) => {
     await handleMcpHttpRequest(db, req, res);
   });
 

@@ -118,6 +118,7 @@ export default function GenieChatPage() {
   const [placedOrder, setPlacedOrder] = useState<{ id: string; status: string; totalPaise: number } | null>(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [highValueModal, setHighValueModal] = useState(false);
+  const [placingOrder, setPlacingOrder] = useState(false);
 
   const [listening, setListening] = useState(false);
   const [voiceReply, setVoiceReply] = useState(false);
@@ -201,6 +202,7 @@ export default function GenieChatPage() {
       const token = getStoredToken();
       const resp = await fetch(`${API_BASE_URL}/api/genie/chat`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -304,8 +306,9 @@ export default function GenieChatPage() {
   };
 
   const executePlaceOrder = async (withHighValueApproval: boolean) => {
-    if (!preview) return;
+    if (!preview || placingOrder) return;
     setActionError(null);
+    setPlacingOrder(true);
     try {
       let approvalToken: string | undefined;
       if (withHighValueApproval) {
@@ -333,6 +336,8 @@ export default function GenieChatPage() {
     } catch (err) {
       setHighValueModal(false);
       setActionError(err instanceof Error ? err.message : "Order placement failed.");
+    } finally {
+      setPlacingOrder(false);
     }
   };
 
@@ -481,10 +486,11 @@ export default function GenieChatPage() {
                   </div>
                 )}
                 <button
+                  disabled={placingOrder}
                   onClick={() => (preview.requiresHighValueApproval ? setHighValueModal(true) : void executePlaceOrder(false))}
-                  className="w-full py-2.5 rounded-xl bg-[#e85d04] hover:bg-[#c2410c] text-white font-bold text-sm transition-colors"
+                  className="w-full py-2.5 rounded-xl bg-[#e85d04] hover:bg-[#c2410c] disabled:opacity-50 text-white font-bold text-sm transition-colors"
                 >
-                  Confirm & Place ({formatInr(preview.pricing.totalPaise)})
+                  {placingOrder ? "Placing order..." : `Confirm & Place (${formatInr(preview.pricing.totalPaise)})`}
                 </button>
               </div>
             )}
