@@ -28,11 +28,37 @@ const MIGRATIONS_DIR = path.join(DB_SRC_DIR, "migrations");
 const REPO_ROOT = path.resolve(DB_SRC_DIR, "../../..");
 
 export async function createDatabase(databaseUrl?: string): Promise<TwiggyDatabase> {
-  const url = (databaseUrl ?? process.env.DATABASE_URL ?? "pglite://./data/twiggy-pgdata").trim();
+  const isProd = process.env.NODE_ENV === "production";
+  const rawEnvUrl = databaseUrl ?? process.env.DATABASE_URL;
+  if (isProd && (!rawEnvUrl || !rawEnvUrl.trim())) {
+    throw new Error(
+      "FATAL: DATABASE_URL must be set to a persistent PostgreSQL URL (postgresql://...) in production.",
+    );
+  }
+  const url = (rawEnvUrl ?? "pglite://./data/twiggy-pgdata").trim();
   const isPostgres = url.startsWith("postgres://") || url.startsWith("postgresql://");
 
+  if (isProd && !isPostgres) {
+    throw new Error(
+      `FATAL: Embedded PGlite (${maskUrl(url)}) is forbidden in production. Configure a persistent PostgreSQL DATABASE_URL (postgresql://...).`,
+    );
+  }
+
   if (isPostgres) {
-    const pool = new Pool({ connectionString: url, max: 15 });
+    const needsSsl =
+      url.includes("sslmode=require") ||
+      (isProd && !url.includes("localhost") && !url.includes("127.0.0.1") && !url.includes("dpg-") && !url.includes(".internal"));
+    const pool = new Pool({
+      connectionString: url,
+      max: 15,
+      ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+    });
+    pool.on("error", (err) => {
+      console.error("[db] Unexpected idle PostgreSQL client error:", err.message);
+    });
+    // Fail fast if database is unreachable at startup
+    const ping = await pool.connect();
+    ping.release();
     const db: TwiggyDatabase = {
       driver: "postgres",
       url: maskUrl(url),

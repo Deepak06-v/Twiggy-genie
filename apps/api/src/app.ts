@@ -65,7 +65,7 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
   const isProd = process.env.NODE_ENV === "production";
   const allowedOrigins = (process.env.FRONTEND_URL ?? "http://localhost:3001")
     .split(",")
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\/+$/, ""))
     .filter(Boolean);
 
   app.use(
@@ -73,14 +73,16 @@ export function createApp({ db, mcpLoopbackUrl }: AppOptions) {
       origin: (origin, cb) => {
         // Non-browser clients (CLI, MCP Inspector servers, curl, eval harness) send no Origin header
         if (!origin) return cb(null, true);
-        if (allowedOrigins.includes(origin)) return cb(null, true);
+        const normalizedOrigin = origin.replace(/\/+$/, "");
+        if (allowedOrigins.includes(normalizedOrigin)) return cb(null, true);
         // Allow localhost origins only in non-production development
-        if (!isProd && (/^http:\/\/localhost:\d+$/.test(origin) || /^http:\/\/127\.0\.0\.1:\d+$/.test(origin))) {
+        if (!isProd && (/^http:\/\/localhost:\d+$/.test(normalizedOrigin) || /^http:\/\/127\.0\.0\.1:\d+$/.test(normalizedOrigin))) {
           return cb(null, true);
         }
         return cb(new TwiggyError("FORBIDDEN", `CORS origin not allowed: ${origin}`, 403));
       },
       credentials: true,
+      allowedHeaders: ["Content-Type", "Authorization", "Accept", "Mcp-Session-Id", "Last-Event-ID"],
       exposedHeaders: ["Mcp-Session-Id", "X-RateLimit-Store"],
     }),
   );
